@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>We Can't Be Friends - HyperOS Player</title>
+    <style>
+        /* --- CSS SETUP & VARIABLES --- */
+        :root {
+            --primary: #ffffff;
+            --secondary: #a0a0a0;
+            --accent: #3b82f6; /* HyperOS Blue */
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --blur: 20px;
+            --bg-grad-1: #8EC5FC;
+            --bg-grad-2: #E0C3FC;
+            --font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* Mencegah seleksi teks agar seperti aplikasi native */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background: #0f0f0f;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--primary);
+        }
+
+        /* --- BACKGROUND ANIMATION (MOVING BLOBS) --- */
+        .background-blobs {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.6;
+            animation: float 10s infinite ease-in-out;
+        }
+
+        .blob-1 {
+            width: 400px;
+            height: 400px;
+            background: #7F00FF;
+            top: -100px;
+            left: -100px;
+            animation-delay: 0s;
+        }
+
+        .blob-2 {
+            width: 350px;
+            height: 350px;
+            background: #E100FF;
+            bottom: -50px;
+            right: -50px;
+            animation-delay: -2s;
+        }
+
+        .blob-3 {
+            width: 200px;
+            height: 200px;
+            background: #00D2FF;
+            top: 40%;
+            left: 40%;
+            animation-duration: 15s;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(30px, -50px) scale(1.1); }
+            66% { transform: translate(-20px, 20px) scale(0.9); }
+        }
+
+        /* --- MAIN PLAYER CARD (HyperOS Style) --- */
+        .player-container {
+            position: relative;
+            z-index: 10;
+            width: 380px;
+            height: 750px; /* Rasio HP modern */
+            max-height: 90vh;
+            background: rgba(20, 20, 20, 0.6);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border: 1px solid var(--glass-border);
+            border-radius: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        /* --- STATUS BAR --- */
+        .status-bar {
+            height: 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 25px;
+            font-size: 12px;
+            font-weight: 600;
+            opacity: 0.8;
+            margin-top: 10px;
+        }
+
+        /* --- ALBUM ART AREA --- */
+        .album-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 20px;
+            transition: all 0.5s ease;
+        }
+
+        .album-art-wrapper {
+            width: 240px;
+            height: 240px;
+            border-radius: 30px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            position: relative;
+        }
+
+        .album-art {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+
+        /* Rotating effect when playing */
+        .playing .album-art {
+            /* animation: rotateArt 20s linear infinite; */
+            /* HyperOS usually doesn't rotate square art, but scales it */
+            transform: scale(1.05);
+        }
+        
+        @keyframes rotateArt {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .song-info {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .song-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 5px;
+            letter-spacing: -0.5px;
+        }
+
+        .artist-name {
+            font-size: 16px;
+            color: var(--secondary);
+            font-weight: 500;
+        }
+
+        /* --- LYRICS CONTAINER --- */
+        .lyrics-container {
+            flex-grow: 1;
+            margin: 20px 0;
+            position: relative;
+            overflow: hidden;
+            mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+        }
+
+        .lyrics-wrapper {
+            padding: 0 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start; /* Left align for HyperOS look */
+            transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .lyric-line {
+            font-size: 20px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.4);
+            margin-bottom: 25px;
+            transition: all 0.4s ease;
+            cursor: pointer;
+            line-height: 1.4;
+            transform-origin: left center;
+        }
+
+        .lyric-line.active {
+            color: #ffffff;
+            transform: scale(1.1);
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        /* --- CONTROLS --- */
+        .controls-area {
+            background: rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 20px 30px 40px 30px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+            margin-bottom: 10px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: #ffffff;
+            border-radius: 2px;
+            width: 0%;
+            position: relative;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            right: -6px;
+            top: -3px;
+            width: 10px;
+            height: 10px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(255,255,255,0.8);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .progress-container:hover .progress-bar::after {
+            opacity: 1;
+        }
+
+        .time-stamps {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--secondary);
+            margin-bottom: 20px;
+        }
+
+        /* Buttons */
+        .buttons {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 40px;
+        }
+
+        .btn {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            opacity: 0.8;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 1;
+        }
+
+        .btn:active {
+            transform: scale(0.9);
+        }
+
+        .play-pause-btn {
+            width: 65px;
+            height: 65px;
+            background: white;
+            border-radius: 50%;
+            color: black;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+
+        /* --- OVERLAY FOR START --- */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            backdrop-filter: blur(10px);
+            transition: opacity 0.5s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .start-btn {
+            padding: 15px 40px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: var(--font-main);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .start-btn:hover {
+            background: white;
+            color: black;
+            box-shadow: 0 0 30px rgba(255,255,255,0.4);
+        }
+
+        /* Icons using SVG directly to avoid external libraries */
+        svg {
+            fill: currentColor;
+        }
+
+    </style>
+    <link href="Ariana Grande - We Cant Be Friends (Lyrics).mp3" rel="stylesheet">
+</head>
+<body>
+
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <button class="start-btn" onclick="startExperience()">Play Music</button>
+    </div>
+
+    <div class="player-container" id="player">
+        
+        <div class="status-bar">
+            <span id="clock">12:00</span>
+            <div style="display: flex; gap: 8px;">
+                <svg width="16" height="16" viewBox="0 0 24 24"><path d="M2 22h20V2z"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 3C7.79 3 3.7 4.41.38 7H0c0-.55.45-1 1-1h22c.55 0 1 .45 1 1h-.38C20.3 4.41 16.21 3 12 3zm0 4c3.31 0 6.55.97 9.32 2.76L12 21.08 2.68 9.76C5.45 8.97 8.69 8 12 8zm0 4c2.14 0 4.29.56 6.13 1.63L12 18.29 5.87 13.63C7.71 12.56 9.86 12 12 12z"/></svg>
+                <svg width="20" height="16" viewBox="0 0 24 24"><path d="M17 5v14h-12v-14h12zm0-2h-12c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-14c0-1.1-.9-2-2-2zm2 5h2v6h-2v-6z"/></svg>
+            </div>
+        </div>
+
+        <div class="album-area">
+            <div class="album-art-wrapper">
+                <img src="https://upload.wikimedia.org/wikipedia/en/2/28/Ariana_Grande_-_Eternal_Sunshine.png" alt="Album Art" class="album-art">
+            </div>
+            <div class="song-info">
+                <div class="song-title">we can't be friends</div>
+                <div class="artist-name">Ariana Grande</div>
+            </div>
+        </div>
+
+        <div class="lyrics-container" id="lyrics-container">
+            <div class="lyrics-wrapper" id="lyrics-wrapper">
+                </div>
+        </div>
+
+        <div class="controls-area">
+            <div class="progress-container" id="progress-container">
+                <div class="progress-bar" id="progress-bar"></div>
+            </div>
+            <div class="time-stamps">
+                <span id="current-time">0:00</span>
+                <span id="duration">--:--</span>
+            </div>
+
+            <div class="buttons">
+                <button class="btn" onclick="prevSong()">
+                    <svg width="28" height="28" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                </button>
+                
+                <button class="play-pause-btn" id="play-btn" onclick="togglePlay()">
+                    <svg id="icon-play" width="32" height="32" viewBox="0 0 24 24" style="margin-left: 4px;"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="icon-pause" width="32" height="32" viewBox="0 0 24 24" style="display: none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+                
+                <button class="btn" onclick="nextSong()">
+                    <svg width="28" height="28" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <audio id="audio" src="Ariana Grande - We Cant Be Friends (Lyrics).mp3"></audio>
+
+    <script>
+        // --- DATA LIRIK (We Can't Be Friends) ---
+        // Catatan: Waktu (time) dalam detik. Anda mungkin perlu menyesuaikan 
+        // angka ini sedikit agar pas dengan file MP3 spesifik Anda.
+        const lyricsData = [
+            { time: 0, text: "..." },
+            { time: 1.5, text: "I didn't think you'd understand me" },
+            { time: 4.0, text: "How could you ever even try?" },
+            { time: 7.5, text: "I don't wanna tiptoe, but I don't wanna hide" },
+            { time: 11.0, text: "But I don't wanna feed this monstrous fire" },
+            { time: 15.0, text: "Just wanna let this story die" },
+            { time: 19.0, text: "And I'll be alright" },
+            { time: 22.5, text: "We can't be friends" },
+            { time: 25.0, text: "But I'd like to just pretend" },
+            { time: 29.0, text: "You cling to your papers and pens" },
+            { time: 33.0, text: "Wait until you like me again" },
+            { time: 36.5, text: "Wait for your love" },
+            { time: 39.0, text: "My love, I'll wait for your love" },
+            { time: 44.0, text: "Me and my truth, we sit in silence" },
+            { time: 48.0, text: "Mm, baby girl, it's just me and you" },
+            { time: 51.5, text: "'Cause I don't wanna argue, but I don't wanna bite" },
+            { time: 55.0, text: "My tongue, yeah, I think I'd rather die" },
+            { time: 59.0, text: "You got me misunderstood" },
+            { time: 61.0, text: "But at least I look this good" },
+            { time: 64.0, text: "We can't be friends" },
+            { time: 67.0, text: "But I'd like to just pretend" },
+            { time: 71.0, text: "You cling to your papers and pens" },
+            { time: 75.0, text: "Wait until you like me again" },
+            { time: 78.0, text: "Wait for your love" },
+            { time: 81.0, text: "My love, I'll wait for your love" },
+            { time: 85.0, text: "I'll wait for your love" },
+            { time: 89.0, text: "Wait for your love" },
+            // ... Tambahkan lirik sisanya di sini sesuai durasi lagu
+            { time: 95.0, text: "Know that you made me" },
+            { time: 97.0, text: "I don't like how you paint me, yet I'm still here hanging" },
+            { time: 101.0, text: "Not what you made me" },
+        ];
+
+        // --- VARIABEL & ELEMENT ---
+        const audio = document.getElementById('audio');
+        const lyricsWrapper = document.getElementById('lyrics-wrapper');
+        const playBtn = document.getElementById('play-btn');
+        const iconPlay = document.getElementById('icon-play');
+        const iconPause = document.getElementById('icon-pause');
+        const progressBar = document.getElementById('progress-bar');
+        const progressContainer = document.getElementById('progress-container');
+        const currentTimeEl = document.getElementById('current-time');
+        const durationEl = document.getElementById('duration');
+        const playerContainer = document.querySelector('.player-container');
+
+        let isPlaying = false;
+
+        // --- INIT: Buat Element Lirik ---
+        function initLyrics() {
+            lyricsWrapper.innerHTML = '';
+            lyricsData.forEach((line, index) => {
+                const div = document.createElement('div');
+                div.classList.add('lyric-line');
+                div.innerText = line.text;
+                div.dataset.time = line.time;
+                div.dataset.index = index;
+                // Klik lirik untuk lompat ke waktu tersebut
+                div.addEventListener('click', () => {
+                    audio.currentTime = line.time;
+                    updateLyrics();
+                });
+                lyricsWrapper.appendChild(div);
+            });
+        }
+
+        // --- LOGIC PLAYER ---
+
+        function startExperience() {
+            // Hilangkan overlay
+            const overlay = document.getElementById('overlay');
+            overlay.classList.add('hidden');
+            
+            // Play Audio
+            togglePlay();
+        }
+
+        function togglePlay() {
+            if (audio.paused) {
+                audio.play();
+                isPlaying = true;
+                iconPlay.style.display = 'none';
+                iconPause.style.display = 'block';
+                playerContainer.classList.add('playing');
+                // Optional: Zoom album art or effects
+            } else {
+                audio.pause();
+                isPlaying = false;
+                iconPlay.style.display = 'block';
+                iconPause.style.display = 'none';
+                playerContainer.classList.remove('playing');
+            }
+        }
+
+        // Format waktu (detik ke mm:ss)
+        function formatTime(seconds) {
+            const min = Math.floor(seconds / 60);
+            const sec = Math.floor(seconds % 60);
+            return `${min}:${sec < 10 ? '0' : ''}${sec}`;
+        }
+
+        // Update Progress Bar & Waktu
+        function updateProgress() {
+            const { duration, currentTime } = audio;
+            const percent = (currentTime / duration) * 100;
+            progressBar.style.width = `${percent}%`;
+            currentTimeEl.innerText = formatTime(currentTime);
+            if(duration) durationEl.innerText = formatTime(duration);
+            
+            updateLyrics();
+        }
+
+        // --- LOGIC SINKRONISASI LIRIK (The Magic) ---
+        function updateLyrics() {
+            const currentTime = audio.currentTime;
+            
+            // Cari lirik aktif saat ini
+            let activeIndex = -1;
+            for (let i = 0; i < lyricsData.length; i++) {
+                if (currentTime >= lyricsData[i].time) {
+                    activeIndex = i;
+                } else {
+                    break; 
+                }
+            }
+
+            // Hapus class active dari semua
+            const allLines = document.querySelectorAll('.lyric-line');
+            allLines.forEach(line => line.classList.remove('active'));
+
+            if (activeIndex !== -1) {
+                const activeLine = allLines[activeIndex];
+                activeLine.classList.add('active');
+
+                // Scroll otomatis agar lirik aktif ada di tengah
+                // Hitung posisi scroll
+                const containerHeight = document.getElementById('lyrics-container').clientHeight;
+                const lineHeight = activeLine.clientHeight + 25; // 25 is margin bottom
+                const offset = (containerHeight / 2) - (lineHeight / 2);
+                
+                // Gunakan transform translate untuk performa lebih mulus daripada scrollTop
+                // Tapi scrollTop lebih mudah dikelola untuk list dinamis.
+                // Kita pakai metode scrollIntoView atau manipulasi margin/transform parent.
+                
+                // Cara Manual Calculation untuk smooth scroll custom:
+                const scrollPos = (activeIndex * lineHeight) - offset;
+                
+                lyricsWrapper.style.transform = `translateY(-${Math.max(0, scrollPos)}px)`;
+            }
+        }
+
+        // Klik Progress Bar
+        progressContainer.addEventListener('click', (e) => {
+            const width = progressContainer.clientWidth;
+            const clickX = e.offsetX;
+            const duration = audio.duration;
+            audio.currentTime = (clickX / width) * duration;
+        });
+
+        // Event Listeners
+        audio.addEventListener('timeupdate', updateProgress);
+        audio.addEventListener('ended', () => {
+            isPlaying = false;
+            iconPlay.style.display = 'block';
+            iconPause.style.display = 'none';
+            playerContainer.classList.remove('playing');
+            lyricsWrapper.style.transform = `translateY(0px)`; // Reset lirik
+        });
+
+        // Update jam status bar
+        setInterval(() => {
+            const now = new Date();
+            const hours = now.getHours();
+            const mins = now.getMinutes();
+            document.getElementById('clock').innerText = `${hours}:${mins < 10 ? '0'+mins : mins}`;
+        }, 1000);
+
+        // Dummy Prev/Next
+        function prevSong() {
+            audio.currentTime = 0;
+            updateLyrics();
+        }
+        function nextSong() {
+            alert("This is the only song in the playlist!");
+        }
+
+        // Initialize
+        initLyrics();
+        
+    </script>
+</body>
+</html>
